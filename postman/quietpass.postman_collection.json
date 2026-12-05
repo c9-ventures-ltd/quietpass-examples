@@ -1,454 +1,684 @@
 {
   "info": {
-    "name": "QuietPass — first lookup",
-    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "Set request to the same JSON object used by the API and JavaScript/Python starter files. Add your API key to Postman Vault as quietpass-api-key. Run lookup handles free and paid checks; quoting is optional. Read original result recovers the same Idempotency-Key without a new charge. The initial request is free-only and has no phone number. Do not share exports containing populated requests, keys, or results. Instructions: https://quietpass.com/docs/#integration-kit"
+    "name": "QuietPass API",
+    "description": "# QuietPass API\n\nPhone number validation and messaging account checks. Operated by C9 Ventures Ltd.\n\nSet `QUIETPASS_API_KEY` to a key from [your QuietPass account](https://quietpass.com/signup.html). Do not put a real key in a shared or public collection. Call the API from your server and keep the key private.\n\nBase URL: `https://quietpass.com`\n\nAuth: `Authorization: Bearer <key>` (`qp_dev_` keys).\n\nEvery lookup also needs `Content-Type: application/json` and a unique `Idempotency-Key`. Reuse the same key to recover the original lookup; a new key starts a new lookup (and may incur a new charge).\n\n## Packages (public prices, 5 Dec 2026)\n\n- **Basic details** — free. Format, country, number type, and assumed SMS support for mobiles. Use `basic_line_type`, or an empty `checks` array for formatting only.\n- **Core** — $0.03 / £0.025 / €0.03 per number, per lookup. `enhanced_line_type`, `current_carrier`, `mnp`, `live_status`, `sms` (US and Canadian landline SMS enablement), `whatsapp`, `telegram`.\n- **Full** — $0.04 / £0.03 / €0.035. Core plus `viber` and `zalo`. Viber and Zalo alone are $0.015, £0.012, or €0.015.\n\nYou are charged only when a selected paid check returns a definite answer, including a definite no. If none can answer, that lookup is free. `true` / `false` / `null` are yes / no / unknown. Do not treat unknown as no.\n\n`currency` and `maxSpend` must match your workspace currency (USD, GBP, or EUR). Trial credit is $2 / £2 / €2 for 14 days, up to 100 billable lookups, no card.\n\nSaved example responses below are **illustrations** from the public docs and pricing page, not live results. Amounts follow the published USD prices. Use a number you are authorised to check for live data. Recognised reserved / example numbers skip paid checks and are not charged.\n\nDocs: https://quietpass.com/docs/ · API reference: https://quietpass.com/docs/api/ · OpenAPI: https://quietpass.com/v1/openapi.json · Pricing: https://quietpass.com/pricing/\n",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
     "type": "bearer",
     "bearer": [
       {
         "key": "token",
-        "value": "{{vault:quietpass-api-key}}",
+        "value": "{{QUIETPASS_API_KEY}}",
         "type": "string"
       }
     ]
   },
-  "protocolProfileBehavior": {
-    "followRedirects": false
-  },
   "variable": [
     {
-      "key": "request",
-      "value": "{\n  \"phone\": \"\",\n  \"defaultCountry\": \"GB\",\n  \"checks\": [\n    \"basic_line_type\"\n  ],\n  \"currency\": \"GBP\",\n  \"maxSpend\": \"0.00\"\n}",
+      "key": "baseUrl",
+      "value": "https://quietpass.com",
       "type": "string"
     },
     {
-      "key": "qp_direct_key",
+      "key": "QUIETPASS_API_KEY",
       "value": "",
-      "type": "string"
-    },
-    {
-      "key": "qp_direct_input",
-      "value": "",
-      "type": "string"
-    },
-    {
-      "key": "qp_direct_state",
-      "value": "",
-      "type": "string"
-    },
-    {
-      "key": "allow_live_execution",
-      "value": "false",
-      "type": "string"
-    },
-    {
-      "key": "start_new_lookup",
-      "value": "false",
-      "type": "string"
-    },
-    {
-      "key": "qp_quote_id",
-      "value": "",
-      "type": "string"
-    },
-    {
-      "key": "qp_operation_key",
-      "value": "",
-      "type": "string"
-    },
-    {
-      "key": "qp_max_micros",
-      "value": "",
-      "type": "string"
-    },
-    {
-      "key": "qp_currency",
-      "value": "",
-      "type": "string"
-    },
-    {
-      "key": "qp_state",
-      "value": "",
-      "type": "string"
+      "type": "string",
+      "description": "Server API key from the QuietPass console. Leave empty in public copies."
     }
   ],
   "item": [
     {
-      "name": "Run lookup",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          },
-          {
-            "key": "Idempotency-Key",
-            "value": "{{qp_direct_key}}"
-          }
-        ],
-        "url": "https://quietpass.com/v1/phone/lookup?includeDetails=true",
-        "body": {
-          "mode": "raw",
-          "raw": "{{qp_direct_body}}",
-          "options": {
-            "raw": {
-              "language": "json"
-            }
-          }
-        },
-        "description": "Uses the common request object. Selected checks determine free or paid usage. The result includes the actual billed amount."
-      },
-      "event": [
-        {
-          "listen": "prerequest",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "function stop(message) { pm.execution.skipRequest(); throw Error(message); }",
-              "const lookup = JSON.parse(pm.variables.get('request') || '{}');",
-              "if (!lookup || Array.isArray(lookup) || typeof lookup !== 'object' || Object.keys(lookup).some(k=>!['phone','defaultCountry','checks','currency','maxSpend','maxSpendMicros'].includes(k))) stop('Use the common lookup object in request.');",
-              "if (typeof lookup.phone !== 'string' || !lookup.phone.trim() || !Array.isArray(lookup.checks)) stop('Set phone and checks in request.');",
-              "if (lookup.defaultCountry !== undefined && (typeof lookup.defaultCountry !== 'string' || !/^[A-Za-z]{2}$/.test(lookup.defaultCountry))) stop('defaultCountry must be a two-letter country code.');",
-              "if (lookup.currency !== undefined && !['GBP','USD','EUR'].includes(lookup.currency)) stop('currency must be GBP, USD, or EUR.');",
-              "if (lookup.maxSpendMicros !== undefined && (!Number.isSafeInteger(lookup.maxSpendMicros) || lookup.maxSpendMicros < 0 || lookup.maxSpendMicros > 100000000)) stop('Set an integer maxSpendMicros spending limit.');",
-              "const body=JSON.stringify(lookup);",
-              "let key=pm.collectionVariables.get('qp_direct_key');",
-              "if(key && pm.collectionVariables.get('start_new_lookup')==='true'){",
-              " if(!['settled','expired'].includes(pm.collectionVariables.get('qp_direct_state')))stop('Read the original result before starting another lookup.');",
-              " key='';pm.collectionVariables.set('start_new_lookup','false');",
-              "}",
-              "if(key && pm.collectionVariables.get('qp_direct_input')!==body)stop('The request changed. Recover the original lookup before deliberately starting another.');",
-              "if(!key){key=pm.variables.replaceIn('{{$guid}}');pm.collectionVariables.set('qp_direct_key',key);pm.collectionVariables.set('qp_direct_input',body);}",
-              "pm.variables.set('qp_direct_body',body);pm.variables.set('qp_direct_key',key);pm.collectionVariables.set('qp_direct_state','pending');"
-            ]
-          }
-        },
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "if(pm.response.code===200 && pm.response.json().number && Number.isSafeInteger(pm.response.json().billing?.chargedMicros))pm.collectionVariables.set('qp_direct_state','settled');",
-              "else throw Error('Keep the Idempotency-Key and use Read original result. No automatic replacement is made.');"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Read original result",
-      "request": {
-        "method": "GET",
-        "header": [
-          {
-            "key": "Idempotency-Key",
-            "value": "{{qp_direct_key}}"
-          }
-        ],
-        "url": "https://quietpass.com/v1/phone/lookup?includeDetails=true",
-        "description": "Read-only recovery using the same Idempotency-Key."
-      },
-      "event": [
-        {
-          "listen": "prerequest",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "function stop(message) { pm.execution.skipRequest(); throw Error(message); }",
-              "const key=pm.collectionVariables.get('qp_direct_key');if(!key)stop('No original lookup is saved.');pm.variables.set('qp_direct_key',key);"
-            ]
-          }
-        },
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "if(pm.response.code!==200)throw Error('Keep the original request key; no replacement lookup was made.');",
-              "const state=pm.response.json().state;if(!['not_started','pending','settled','expired'].includes(state))throw Error('Unknown lookup state.');pm.collectionVariables.set('qp_direct_state',state);"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Optional quote-based examples",
+      "name": "Lookups",
+      "description": "The main endpoint is `POST /v1/phone/lookup`. It runs free and paid checks in one call. `GET` recovers the original lookup from its Idempotency-Key without another charge. Results are retained for 24 hours.",
       "item": [
         {
-          "name": "1. Global coverage (public)",
-          "request": {
-            "method": "GET",
-            "auth": {
-              "type": "noauth"
-            },
-            "header": [],
-            "url": "https://quietpass.com/v1/coverage",
-            "description": ""
-          },
-          "event": []
-        },
-        {
-          "name": "2. Wallet (read only)",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "https://quietpass.com/v1/wallet",
-            "description": ""
-          },
-          "event": []
-        },
-        {
-          "name": "3. Free number formatting",
+          "name": "Run a free lookup",
           "request": {
             "method": "POST",
             "header": [
               {
                 "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "https://quietpass.com/v1/phone/check?includeDetails=true",
-            "body": {
-              "mode": "raw",
-              "raw": "{{qp_free_input}}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
-            "description": ""
-          },
-          "event": [
-            {
-              "listen": "prerequest",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "function stop(message) { pm.execution.skipRequest(); throw Error(message); }",
-                  "const lookup = JSON.parse(pm.variables.get('request') || '{}');",
-                  "if (!lookup || Array.isArray(lookup) || typeof lookup !== 'object' || Object.keys(lookup).some(k=>!['phone','defaultCountry','checks','currency','maxSpend','maxSpendMicros'].includes(k))) stop('Use the common lookup object in request.');",
-                  "if (typeof lookup.phone !== 'string' || !lookup.phone.trim() || !Array.isArray(lookup.checks)) stop('Set phone and checks in request.');",
-                  "if (lookup.defaultCountry !== undefined && (typeof lookup.defaultCountry !== 'string' || !/^[A-Za-z]{2}$/.test(lookup.defaultCountry))) stop('defaultCountry must be a two-letter country code.');",
-                  "if (lookup.currency !== undefined && !['GBP','USD','EUR'].includes(lookup.currency)) stop('currency must be GBP, USD, or EUR.');",
-                  "if (lookup.maxSpendMicros !== undefined && (!Number.isSafeInteger(lookup.maxSpendMicros) || lookup.maxSpendMicros < 0 || lookup.maxSpendMicros > 100000000)) stop('Set an integer maxSpendMicros spending limit.');",
-                  "const body=lookup;",
-                  "pm.variables.set('qp_input',JSON.stringify(body));",
-                  "pm.variables.set('qp_free_input',JSON.stringify({phone:body.phone,...(body.defaultCountry?{defaultCountry:body.defaultCountry}:{}),checks:['basic_line_type']}));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "4. Quote selected checks (no charge)",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "https://quietpass.com/v1/phone/quote",
-            "body": {
-              "mode": "raw",
-              "raw": "{{qp_input}}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
-            "description": "Review quote.maxSpend, currency, and unavailableChecks. The quoted maxSpend is an amount in that currency, such as 0.05."
-          },
-          "event": [
-            {
-              "listen": "prerequest",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "function stop(message) { pm.execution.skipRequest(); throw Error(message); }",
-                  "if (pm.collectionVariables.get('qp_quote_id')) {",
-                  "  if (pm.collectionVariables.get('start_new_lookup') !== 'true' || !['settled','expired'].includes(pm.collectionVariables.get('qp_state'))) stop('Read the original result. Only a settled or expired operation can be replaced with start_new_lookup=true.');",
-                  "  for (const key of ['qp_quote_id','qp_operation_key','qp_max_micros','qp_currency','qp_state']) pm.collectionVariables.unset(key);",
-                  "  pm.collectionVariables.set('start_new_lookup','false');",
-                  "}",
-                  "const lookup = JSON.parse(pm.variables.get('request') || '{}');",
-                  "if (!lookup || Array.isArray(lookup) || typeof lookup !== 'object' || Object.keys(lookup).some(k=>!['phone','defaultCountry','checks','currency','maxSpend','maxSpendMicros'].includes(k))) stop('Use the common lookup object in request.');",
-                  "if (typeof lookup.phone !== 'string' || !lookup.phone.trim() || !Array.isArray(lookup.checks)) stop('Set phone and checks in request.');",
-                  "if (lookup.defaultCountry !== undefined && (typeof lookup.defaultCountry !== 'string' || !/^[A-Za-z]{2}$/.test(lookup.defaultCountry))) stop('defaultCountry must be a two-letter country code.');",
-                  "if (lookup.currency !== undefined && !['GBP','USD','EUR'].includes(lookup.currency)) stop('currency must be GBP, USD, or EUR.');",
-                  "if (lookup.maxSpendMicros !== undefined && (!Number.isSafeInteger(lookup.maxSpendMicros) || lookup.maxSpendMicros < 0 || lookup.maxSpendMicros > 100000000)) stop('Set an integer maxSpendMicros spending limit.');",
-                  "const body=lookup;",
-                  "pm.variables.set('qp_input',JSON.stringify(body));"
-                ]
-              }
-            },
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "if (pm.response.code !== 200) throw Error(pm.response.json().error?.code || 'Quote failed');",
-                  "const q = pm.response.json().quote;",
-                  "const lookup=JSON.parse(pm.variables.get('request')||'{}');",
-                  "let limit=lookup.maxSpendMicros??100000000;",
-                  "if(lookup.maxSpend!==undefined){",
-                  " const text=String(lookup.maxSpend);if(!/^(0|[1-9][0-9]{0,11})(\\.[0-9]{1,6})?$/.test(text))stop('Use a maxSpend amount such as 0.05.');",
-                  " const [whole,fraction='']=text.split('.'),value=BigInt(whole)*1000000n+BigInt(fraction.padEnd(6,'0'));",
-                  " if(value>100000000n)stop('maxSpend exceeds the per-lookup limit.');",
-                  " limit=Number(value);if(lookup.maxSpendMicros!==undefined&&lookup.maxSpendMicros!==limit)stop('Conflicting spending limits.');",
-                  "}",
-                  "if (!q || !/^[a-f0-9-]{36}$/i.test(q.id) || !Number.isSafeInteger(limit) || limit < 0 || !Number.isSafeInteger(q.maxMicros) || q.maxMicros < 0 || q.maxMicros > limit || lookup.currency!==undefined&&q.currency!==lookup.currency || !Number.isFinite(Date.parse(q.expiresAt)) || Date.parse(q.expiresAt) <= Date.now()) throw Error('Review the quoted currency, price, or expiry. No execution enabled.');",
-                  "pm.collectionVariables.set('qp_quote_id',q.id);",
-                  "pm.collectionVariables.set('qp_operation_key',pm.variables.replaceIn('{{$guid}}'));",
-                  "pm.collectionVariables.set('qp_max_micros',String(q.maxMicros));",
-                  "pm.collectionVariables.set('qp_currency',q.currency);",
-                  "pm.collectionVariables.set('qp_state','not_started');",
-                  "pm.collectionVariables.set('allow_live_execution','false');"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "5. Execute original quote (explicit opt-in)",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
+                "value": "application/json",
+                "type": "text"
               },
               {
                 "key": "Idempotency-Key",
-                "value": "{{qp_execute_key}}"
+                "value": "example-free-lookup-1",
+                "type": "text"
               }
             ],
-            "url": "https://quietpass.com/v1/phone/execute?includeDetails=true",
+            "url": {
+              "raw": "{{baseUrl}}/v1/phone/lookup",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "phone",
+                "lookup"
+              ]
+            },
+            "description": "Returns format, country, and basic number type. Does not use paid credit. Assumed SMS support for mobiles is inferred from number type and does not confirm delivery.\n\nThe saved example is an illustration from the public docs, with the number masked as on that page.",
             "body": {
               "mode": "raw",
-              "raw": "{{qp_execute_input}}",
+              "raw": "{\n  \"phone\": \"07400 123456\",\n  \"defaultCountry\": \"GB\",\n  \"checks\": [\n    \"basic_line_type\"\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
-            },
-            "description": "Use the same quote, maximum, and key for recovery. No automatic retries."
+            }
           },
-          "event": [
+          "response": [
             {
-              "listen": "prerequest",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "function stop(message) { pm.execution.skipRequest(); throw Error(message); }",
-                  "if (pm.collectionVariables.get('allow_live_execution') !== 'true') stop('Live execution is off. Review the quote, then set allow_live_execution=true for one submission.');",
-                  "const lookup=JSON.parse(pm.variables.get('request')||'{}');",
-                  "let limit=lookup.maxSpendMicros??100000000;",
-                  "if(lookup.maxSpend!==undefined){",
-                  " const text=String(lookup.maxSpend);if(!/^(0|[1-9][0-9]{0,11})(\\.[0-9]{1,6})?$/.test(text))stop('Use a maxSpend amount such as 0.05.');",
-                  " const [whole,fraction='']=text.split('.'),value=BigInt(whole)*1000000n+BigInt(fraction.padEnd(6,'0'));",
-                  " if(value>100000000n)stop('maxSpend exceeds the per-lookup limit.');",
-                  " limit=Number(value);if(lookup.maxSpendMicros!==undefined&&lookup.maxSpendMicros!==limit)stop('Conflicting spending limits.');",
-                  "}",
-                  "const quoteId=pm.collectionVariables.get('qp_quote_id'), key=pm.collectionVariables.get('qp_operation_key'), max=Number(pm.collectionVariables.get('qp_max_micros'));",
-                  "if (!/^[a-f0-9-]{36}$/i.test(quoteId||'') || !/^[a-f0-9-]{36}$/i.test(key||'') || !Number.isSafeInteger(max) || max<0 || !Number.isSafeInteger(limit) || max>limit || lookup.currency!==undefined&&pm.collectionVariables.get('qp_currency')!==lookup.currency) stop('Missing saved operation or changed price limit/currency.');",
-                  "pm.variables.set('qp_execute_input',JSON.stringify({quoteId,maxSpend:(max/1000000).toFixed(6).replace(/0+$/,'').replace(/\\.$/,'.00')}));",
-                  "pm.variables.set('qp_execute_key',key);",
-                  "pm.collectionVariables.set('allow_live_execution','false');",
-                  "pm.collectionVariables.set('qp_state','pending');"
-                ]
-              }
-            },
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "if (pm.response.code === 200) pm.collectionVariables.set('qp_state','settled');",
-                  "else throw Error('Retain the original quote/key. Use request 6 to read its status before retrying.');"
-                ]
-              }
+              "name": "Illustration — basic details (free)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "example-free-lookup-1",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/phone/lookup",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "phone",
+                    "lookup"
+                  ]
+                },
+                "description": "Returns format, country, and basic number type. Does not use paid credit. Assumed SMS support for mobiles is inferred from number type and does not confirm delivery.\n\nThe saved example is an illustration from the public docs, with the number masked as on that page.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"phone\": \"07400 123456\",\n  \"defaultCountry\": \"GB\",\n  \"checks\": [\n    \"basic_line_type\"\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"requestId\": \"11111111-1111-4111-8111-111111111111\",\n  \"number\": {\n    \"e164\": \"+44740012\\u2022\\u2022\\u2022\\u2022\",\n    \"country\": \"GB\",\n    \"valid\": true,\n    \"type\": \"mobile\"\n  },\n  \"contact\": {\n    \"sms\": {\n      \"supported\": true,\n      \"assumed\": true,\n      \"basis\": \"mobile_line_type\"\n    }\n  },\n  \"billing\": {\n    \"amount\": \"0.00\",\n    \"currency\": \"USD\"\n  }\n}"
             }
           ]
         },
         {
-          "name": "6. Read original status or result (no charge)",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": "https://quietpass.com/v1/phone/results/{{qp_read_id}}?includeDetails=true",
-            "description": ""
-          },
-          "event": [
-            {
-              "listen": "prerequest",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "function stop(message) { pm.execution.skipRequest(); throw Error(message); }",
-                  "const id=pm.collectionVariables.get('qp_quote_id');",
-                  "if (!/^[a-f0-9-]{36}$/i.test(id||'')) stop('No original quote saved.');",
-                  "pm.variables.set('qp_read_id',id);"
-                ]
-              }
-            },
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "if (pm.response.code !== 200) throw Error('Status read failed. Keep the original operation.');",
-                  "const state=pm.response.json().state;",
-                  "if (!['not_started','pending','settled','expired'].includes(state)) throw Error('Unknown status; retain the original reference.');",
-                  "pm.collectionVariables.set('qp_state',state);"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "7. Missing country example (expected rejection)",
+          "name": "Run a Core lookup",
           "request": {
             "method": "POST",
             "header": [
               {
                 "key": "Content-Type",
-                "value": "application/json"
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "example-core-lookup-1",
+                "type": "text"
               }
             ],
-            "url": "https://quietpass.com/v1/phone/check",
+            "url": {
+              "raw": "{{baseUrl}}/v1/phone/lookup",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "phone",
+                "lookup"
+              ]
+            },
+            "description": "Core checks: current network plus WhatsApp and Telegram in this example. Public USD price is $0.03 per number, per lookup, charged only if a selected paid check returns a definite answer.\n\n`maxSpend` is an optional ceiling in your workspace currency; it does not override accepted prices. The saved example is an illustration aligned to the published USD Core price, not a live result.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"phone\": \"07400123456\",\n  \"checks\": [\n    \"basic_line_type\"\n  ]\n}",
+              "raw": "{\n  \"phone\": \"07400 123456\",\n  \"defaultCountry\": \"GB\",\n  \"checks\": [\n    \"current_carrier\",\n    \"whatsapp\",\n    \"telegram\"\n  ],\n  \"currency\": \"USD\",\n  \"maxSpend\": \"0.05\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
-            },
-            "description": ""
+            }
           },
-          "event": [
+          "response": [
             {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('National input needs a country and is rejected without a charge',()=>{",
-                  " pm.expect(pm.response.code).to.eql(400);",
-                  " pm.expect(pm.response.json().error.code).to.eql('COUNTRY_REQUIRED');",
-                  "});"
-                ]
-              }
+              "name": "Illustration — Core lookup (USD $0.03)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "example-core-lookup-1",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/phone/lookup",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "phone",
+                    "lookup"
+                  ]
+                },
+                "description": "Core checks: current network plus WhatsApp and Telegram in this example. Public USD price is $0.03 per number, per lookup, charged only if a selected paid check returns a definite answer.\n\n`maxSpend` is an optional ceiling in your workspace currency; it does not override accepted prices. The saved example is an illustration aligned to the published USD Core price, not a live result.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"phone\": \"07400 123456\",\n  \"defaultCountry\": \"GB\",\n  \"checks\": [\n    \"current_carrier\",\n    \"whatsapp\",\n    \"telegram\"\n  ],\n  \"currency\": \"USD\",\n  \"maxSpend\": \"0.05\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"requestId\": \"11111111-1111-4111-8111-111111111111\",\n  \"number\": {\n    \"e164\": \"+44740012\\u2022\\u2022\\u2022\\u2022\",\n    \"country\": \"GB\",\n    \"valid\": true,\n    \"type\": \"mobile\",\n    \"carrier\": \"Example network\"\n  },\n  \"contact\": {\n    \"sms\": {\n      \"supported\": true,\n      \"assumed\": true,\n      \"basis\": \"mobile_line_type\"\n    },\n    \"whatsapp\": {\n      \"registered\": true\n    },\n    \"telegram\": {\n      \"registered\": false\n    }\n  },\n  \"billing\": {\n    \"amount\": \"0.03\",\n    \"currency\": \"USD\"\n  }\n}"
             }
           ]
+        },
+        {
+          "name": "Run a Full lookup",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "example-full-lookup-1",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/phone/lookup",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "phone",
+                "lookup"
+              ]
+            },
+            "description": "Full adds Viber and Zalo to Core. Public USD price is $0.04 per number, per lookup. `network.reachable` is only present when `live_status` is requested; `null` means unknown, not a negative.\n\nThe saved example follows the public docs/homepage field structure and the published USD Full price. It is not a live result.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"07400 123456\",\n  \"defaultCountry\": \"GB\",\n  \"checks\": [\n    \"current_carrier\",\n    \"live_status\",\n    \"whatsapp\",\n    \"telegram\",\n    \"viber\",\n    \"zalo\"\n  ],\n  \"currency\": \"USD\",\n  \"maxSpend\": \"0.05\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "Illustration — Full lookup (USD $0.04)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "example-full-lookup-1",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/phone/lookup",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "phone",
+                    "lookup"
+                  ]
+                },
+                "description": "Full adds Viber and Zalo to Core. Public USD price is $0.04 per number, per lookup. `network.reachable` is only present when `live_status` is requested; `null` means unknown, not a negative.\n\nThe saved example follows the public docs/homepage field structure and the published USD Full price. It is not a live result.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"phone\": \"07400 123456\",\n  \"defaultCountry\": \"GB\",\n  \"checks\": [\n    \"current_carrier\",\n    \"live_status\",\n    \"whatsapp\",\n    \"telegram\",\n    \"viber\",\n    \"zalo\"\n  ],\n  \"currency\": \"USD\",\n  \"maxSpend\": \"0.05\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"requestId\": \"11111111-1111-4111-8111-111111111111\",\n  \"number\": {\n    \"e164\": \"+44740012\\u2022\\u2022\\u2022\\u2022\",\n    \"country\": \"GB\",\n    \"valid\": true,\n    \"type\": \"mobile\",\n    \"carrier\": \"Example network\"\n  },\n  \"contact\": {\n    \"sms\": {\n      \"supported\": true,\n      \"assumed\": true,\n      \"basis\": \"mobile_line_type\"\n    },\n    \"whatsapp\": {\n      \"registered\": true\n    },\n    \"telegram\": {\n      \"registered\": false\n    },\n    \"viber\": {\n      \"registered\": true\n    },\n    \"zalo\": {\n      \"registered\": true\n    }\n  },\n  \"network\": {\n    \"reachable\": null,\n    \"reason\": \"live_status_unavailable\"\n  },\n  \"billing\": {\n    \"amount\": \"0.04\",\n    \"currency\": \"USD\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Read the original lookup",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "example-core-lookup-1",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/phone/lookup",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "phone",
+                "lookup"
+              ]
+            },
+            "description": "Read-only recovery of the lookup that used this Idempotency-Key. Does not run checks or charge credit. Pending or expired results are not completed results and must not be treated as a zero charge. Saved results are available for 24 hours."
+          }
+        },
+        {
+          "name": "Missing country (expected error)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "example-missing-country-1",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/phone/lookup",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "phone",
+                "lookup"
+              ]
+            },
+            "description": "A local number without `defaultCountry` is rejected. Use a two-letter country code, or send an international number starting with + or 00. The saved example is the public OpenAPI `COUNTRY_REQUIRED` error.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"07400 123456\",\n  \"checks\": [\n    \"basic_line_type\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "COUNTRY_REQUIRED (from OpenAPI example)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "example-missing-country-1",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/phone/lookup",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "phone",
+                    "lookup"
+                  ]
+                },
+                "description": "A local number without `defaultCountry` is rejected. Use a two-letter country code, or send an international number starting with + or 00. The saved example is the public OpenAPI `COUNTRY_REQUIRED` error.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"phone\": \"07400 123456\",\n  \"checks\": [\n    \"basic_line_type\"\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"COUNTRY_REQUIRED\",\n    \"message\": \"We couldn't determine the country for this phone number.\",\n    \"action\": \"Send defaultCountry as a two-letter country code, or use an international number starting with + or 00.\",\n    \"field\": \"defaultCountry\",\n    \"retry\": \"after_correction\",\n    \"requestId\": \"11111111-1111-4111-8111-111111111111\"\n  }\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Optional quote flow",
+      "description": "Quotes are optional. `POST /v1/phone/quote` returns a five-minute quote without running the lookup or using credit. Execute it with `POST /v1/phone/execute`, sending the `quoteId` and a `maxSpend` that covers the quoted price. Recover a quoted lookup with `GET /v1/phone/results/{quoteId}`.",
+      "item": [
+        {
+          "name": "Quote a lookup (no charge)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/phone/quote",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "phone",
+                "quote"
+              ]
+            },
+            "description": "Returns a quote without running the lookup or using credit. Quotes last five minutes. Read `quote.id`, `quote.currency`, `quote.maxSpend`, and `unavailableChecks`. No saved example is included because the public docs do not publish a complete quote payload.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"07400 123456\",\n  \"defaultCountry\": \"GB\",\n  \"checks\": [\n    \"current_carrier\",\n    \"whatsapp\",\n    \"telegram\"\n  ],\n  \"maxSpend\": \"0.05\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Execute a quote",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "example-quote-1",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/phone/execute",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "phone",
+                "execute"
+              ]
+            },
+            "description": "Replace the placeholder `quoteId` with the id from a fresh quote. The execution limit must cover the quoted price. Keep the same quote id and Idempotency-Key when retrying. The UUID below is the fictional example from the public API reference, not a real quote.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quoteId\": \"11111111-1111-4111-8111-111111111111\",\n  \"maxSpend\": \"0.05\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Read a quoted result",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/phone/results/{quoteId}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "phone",
+                "results",
+                "{quoteId}"
+              ]
+            },
+            "description": "Read-only. Replace `{quoteId}` with the quote id. Returns not_started, pending, settled with the original result, or expired. No new lookup or charge. Result details expire 24 hours after execution."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Free formatting and coverage",
+      "description": "`POST /v1/phone/check` formats and validates a number and does not run paid checks or charge credit. It is rate-limited (60 new requests per minute and 1,000 per rolling 24 hours). Prefer `/v1/phone/lookup` for live lookups.\n\n`GET /v1/coverage` is public and does not require an API key. Coverage metadata does not run a lookup or grant account access. The payload is large; this request has no saved example.",
+      "item": [
+        {
+          "name": "Format and validate a number",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "example-format-1",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/phone/check",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "phone",
+                "check"
+              ]
+            },
+            "description": "Free formatting, validation, and basic line type. Does not run paid checks or charge credit. Browser-origin requests are rejected; call from your backend.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"07400 123456\",\n  \"defaultCountry\": \"GB\",\n  \"checks\": [\n    \"basic_line_type\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "Illustration — free formatting",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Idempotency-Key",
+                    "value": "example-format-1",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/v1/phone/check",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "v1",
+                    "phone",
+                    "check"
+                  ]
+                },
+                "description": "Free formatting, validation, and basic line type. Does not run paid checks or charge credit. Browser-origin requests are rejected; call from your backend.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"phone\": \"07400 123456\",\n  \"defaultCountry\": \"GB\",\n  \"checks\": [\n    \"basic_line_type\"\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"requestId\": \"11111111-1111-4111-8111-111111111111\",\n  \"number\": {\n    \"e164\": \"+44740012\\u2022\\u2022\\u2022\\u2022\",\n    \"country\": \"GB\",\n    \"valid\": true,\n    \"type\": \"mobile\"\n  },\n  \"contact\": {\n    \"sms\": {\n      \"supported\": true,\n      \"assumed\": true,\n      \"basis\": \"mobile_line_type\"\n    }\n  },\n  \"billing\": {\n    \"amount\": \"0.00\",\n    \"currency\": \"USD\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Get global coverage",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/coverage",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "coverage"
+              ]
+            },
+            "description": "Public coverage by layer and country. No API key required. Null means coverage is not published. This does not activate an account or execute a lookup.",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Account",
+      "description": "Read-only wallet information. Amounts are integer millionths of the workspace currency (for example, 30000 USD micros is USD 0.03). This endpoint cannot grant credit or purchase a top-up. No saved example is included, because the public docs do not publish a sample wallet payload.",
+      "item": [
+        {
+          "name": "Read wallet and limits",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/wallet",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "wallet"
+              ]
+            },
+            "description": "Returns complimentary and purchased balances, pending reservations, expiration, request counts, and history. Requires a valid API key."
+          }
         }
       ]
     }

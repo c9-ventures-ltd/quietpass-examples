@@ -10,14 +10,14 @@
 | --- | --- | --- |
 | JavaScript | Node.js 20+; no packages | [JavaScript starter](javascript/quietpass.mjs) |
 | Python | Python 3.10+; standard library | [Python starter](python/quietpass.py) |
-| Postman | Postman with Vault support | [Postman collection](postman/quietpass.postman_collection.json) |
+| Postman | Postman | [Postman collection](postman/quietpass.postman_collection.json) |
 | n8n | An n8n instance | [API workflow](n8n/quietpass.n8n.json) |
 
-JavaScript, Python, and Postman use the same [request JSON](request.json). The n8n workflow has equivalent fields in **Contact and limits** and imports inactive with paid checks off.
+JavaScript and Python use the same [request JSON](request.json). The n8n workflow has equivalent fields in **Contact and limits** and imports inactive with paid checks off.
 
 ## Make your first lookup
 
-Create a [QuietPass account](https://quietpass.com/signup.html?utm_source=github&utm_medium=referral&utm_campaign=integrations&utm_content=examples) and an API key. Set `QUIETPASS_API_KEY` in your server environment.
+Create a [QuietPass account](https://quietpass.com/signup.html?utm_source=github&utm_medium=referral&utm_campaign=integrations&utm_content=examples) and an API key. For JavaScript and Python, set `QUIETPASS_API_KEY` in your server environment.
 
 In [request.json](request.json), set `phone` to the number you want to check. Use `defaultCountry` for a local number; international numbers beginning with `+` or `00` do not need it. For example, `07400 123456` with `defaultCountry: "GB"` is accepted.
 
@@ -43,29 +43,29 @@ node javascript/quietpass.mjs request.json
 python3 python/quietpass.py request.json
 ```
 
-For Postman, [open the public collection](https://www.postman.com/c9ventures-2507049/quietpass-api/collection/60120118-7078b738-2c5b-494e-8faf-792fd7d22f24) or import the download, add your key to Vault as `quietpass-api-key`, set the collection's `request` variable to your request JSON, and send **Run lookup**.
+For Postman, [open the public collection](https://www.postman.com/c9ventures-2507049/quietpass-api/collection/60120118-7078b738-2c5b-494e-8faf-792fd7d22f24) or import the download. Set the collection variable `QUIETPASS_API_KEY`, then send **Run a free lookup** in **Lookups**. The folder also includes **Run a Core lookup**, **Run a Full lookup**, **Read the original lookup**, and **Missing country (expected error)**.
 
 ## Add the checks you need
-
-Select individual checks within either paid package, or combine both in the same request.
 
 | Package | Check names | Price per number, per lookup |
 | --- | --- | --- |
 | Basic details | `basic_line_type` | Free |
-| Phone services | `enhanced_line_type`, `current_carrier`, `mnp`, `live_status`, `sms` | 0.02 |
-| Messaging apps | `whatsapp`, `telegram` | 0.03 |
+| Core | `enhanced_line_type`, `current_carrier`, `mnp`, `live_status`, `sms`, `whatsapp`, `telegram` | $0.03 / £0.025 / €0.03 |
+| Full | Core plus `viber` and `zalo` | $0.04 / £0.03 / €0.035 |
 
-Prices above are in your workspace currency: GBP, USD, or EUR. Each selected paid package is charged once when at least one requested check gives a definite answer, including a negative. A package with only unavailable or inconclusive answers costs zero. [Billing details](https://quietpass.com/pricing/?utm_source=github&utm_medium=referral&utm_campaign=integrations&utm_content=examples#charging).
+Viber and Zalo alone cost $0.015 / £0.012 / €0.015 per number, per lookup. You are charged only when a selected paid check returns a definite answer, including a definite no. [Billing details](https://quietpass.com/pricing/?utm_source=github&utm_medium=referral&utm_campaign=integrations&utm_content=examples#charging).
 
-For example, change `checks` to `["current_carrier", "whatsapp"]` and `maxSpend` to `"0.05"` to allow both packages. Use your workspace's currency in `currency`. The lookup returns the actual charge in `billing.amount` and `billing.currency`.
+The trial includes $2 / £2 / €2 in credit for 14 days, up to 100 billable lookups. No card is required.
 
-**Quotes are optional.** To review a quote first, run either starter with `request.json --quote`. Run it again without `--quote` to execute that saved quote. In Postman, open **Optional quote-based examples**.
+For example, set `checks` to `["current_carrier", "whatsapp"]` and `maxSpend` to `"0.05"` for a Core lookup. Set `currency` to your workspace's currency. The lookup returns the actual charge in `billing.amount` and `billing.currency`.
+
+**Quotes are optional.** To review a quote first, run either starter with `request.json --quote`. Run it again without `--quote` to execute that saved quote. In Postman, open **Optional quote flow** and send **Quote a lookup (no charge)**, then use **Execute a quote** with the returned quote ID.
 
 ## Read a result again
 
 The scripts save a reference beside the request file as `request.json.quietpass-operation.json`. Rerun the same command to read the original lookup before submitting anything again. To deliberately check again after the original lookup has settled or expired, add `--new-lookup`.
 
-In Postman, use **Read original result**. To deliberately start another lookup after settlement or expiry, set `start_new_lookup` to `true` before sending **Run lookup**.
+In Postman, use **Read the original lookup** with the original `Idempotency-Key`. For a quoted lookup, use **Read a quoted result** with the original quote ID.
 
 Saved results are available for 24 hours. Keep the original request and operation reference after a timeout; a missing response does not establish whether the lookup ran.
 
